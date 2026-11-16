@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Data (do not redistribute restricted datasets)
+data/*.csv
+data/*.zip
+!data/sample_transactions.csv
+
+# Model artifacts
+artifacts/
+*.pt
+*.pth
+*.joblib
+*.pkl
+
+# Outputs
+outputs/
+reports/figures/*.png
+!reports/figures/.gitkeep
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp

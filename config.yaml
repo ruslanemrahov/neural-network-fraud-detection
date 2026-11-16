@@ -1,0 +1,65 @@
+# =============================================================================
+# Central configuration for the Fraud Detection project.
+# Every script (training, evaluation, red-team, monitoring, demo) reads from
+# this file so that experiments are reproducible and parameters live in one
+# place. Override any value from the CLI, e.g. `--epochs 50`.
+# =============================================================================
+
+seed: 42
+
+data:
+  # Path to the real dataset (Kaggle creditcard.csv). If it does not exist,
+  # the scripts fall back to the synthetic generator so the repo runs anywhere.
+  raw_csv: "data/creditcard.csv"
+  sample_csv: "data/sample_transactions.csv"
+  target_column: "Class"
+  # Columns that need scaling (V1..V28 are already PCA-transformed & centred).
+  scale_columns: ["Time", "Amount"]
+  test_size: 0.20
+  val_size: 0.20          # fraction of the (train) remainder used for validation
+  stratify: true
+
+synthetic:
+  n_samples: 60000
+  fraud_ratio: 0.0030     # ~0.3% positives -> severe class imbalance
+  n_pca_features: 28
+
+preprocess:
+  scaler: "robust"        # one of: robust, standard
+
+mlp:
+  hidden_dims: [64, 32, 16]
+  dropout: 0.3
+  lr: 0.001
+  weight_decay: 0.00001
+  batch_size: 2048
+  epochs: 40
+  # Loss weighting for the positive (fraud) class. "auto" = n_neg / n_pos.
+  pos_weight: "auto"
+  focal_loss: false
+  focal_gamma: 2.0
+  early_stopping_patience: 7
+
+autoencoder:
+  hidden_dims: [20, 14, 7]   # encoder; decoder mirrors it
+  lr: 0.001
+  batch_size: 2048
+  epochs: 50
+  # The autoencoder is trained on NON-fraud only (unsupervised anomaly model).
+  early_stopping_patience: 7
+
+evaluate:
+  # Operating-point selection strategy for the final classifier threshold.
+  threshold_strategy: "max_f1"   # one of: max_f1, recall_at_precision, youden
+  min_precision: 0.90            # used when threshold_strategy = recall_at_precision
+
+monitoring:
+  # Population Stability Index thresholds for drift alerting (industry standard).
+  psi_warn: 0.10
+  psi_alert: 0.25
+  alert_score_threshold: 0.80
+
+paths:
+  artifacts: "artifacts"
+  figures: "reports/figures"
+  outputs: "outputs"
