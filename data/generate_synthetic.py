@@ -30,7 +30,9 @@ from src.utils.common import load_config, resolve, set_seed
 
 # Indices of the PCA features given a fraud-specific mean shift. In the real
 # dataset V10, V12, V14, V17 are among the most discriminative; we mimic that.
-_DISCRIMINATIVE = {10: -3.0, 12: -3.5, 14: -4.0, 17: -2.5, 4: 2.0, 11: 2.5}
+# The shifts are deliberately MODEST (~1 standardised unit) so the classes overlap
+# substantially — a realistic, non-trivial problem rather than a separable toy.
+_DISCRIMINATIVE = {10: -1.6, 12: -1.8, 14: -2.0, 17: -1.3, 4: 1.2}
 _SECONDS_IN_TWO_DAYS = 172_792  # matches the real dataset's Time range
 
 
@@ -50,15 +52,17 @@ def generate(
     legit_amount = rng.lognormal(mean=3.0, sigma=1.1, size=n_legit)  # ~ €20 median
 
     # --- fraudulent transactions ------------------------------------------- #
-    # Start from a wider Gaussian, then shift the discriminative dimensions.
-    fraud = rng.standard_normal((n_fraud, n_pca)) * 1.3
+    # Slightly wider Gaussian (fraud is more erratic) with modest mean shifts on a
+    # few features, so legit and fraud overlap heavily — the model must work for it.
+    fraud = rng.standard_normal((n_fraud, n_pca)) * 1.15
     for idx, shift in _DISCRIMINATIVE.items():
         if idx < n_pca:
             fraud[:, idx] += shift
-    # Fraud amounts are bimodal: many tiny "card-testing" charges + a heavy tail.
-    small = rng.lognormal(mean=0.2, sigma=0.8, size=n_fraud)
-    large = rng.lognormal(mean=4.5, sigma=1.0, size=n_fraud)
-    pick_large = rng.random(n_fraud) < 0.35
+    # Fraud amounts lean a little lower (card-testing) with a modest heavy tail,
+    # but overlap the legit amount distribution — only weakly discriminative.
+    small = rng.lognormal(mean=2.3, sigma=1.0, size=n_fraud)
+    large = rng.lognormal(mean=4.2, sigma=1.0, size=n_fraud)
+    pick_large = rng.random(n_fraud) < 0.25
     fraud_amount = np.where(pick_large, large, small)
 
     X = np.vstack([legit, fraud])
