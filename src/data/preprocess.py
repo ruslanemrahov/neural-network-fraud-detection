@@ -22,7 +22,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import RobustScaler, StandardScaler
 
-from src.utils.common import resolve
+from src.utils.common import ensure_dir, resolve
 
 
 # --------------------------------------------------------------------------- #
@@ -87,7 +87,9 @@ class Preprocessor:
         return self.fit(X).transform(X)
 
     def save(self, path: str | Path) -> None:
-        joblib.dump(self, resolve(path))
+        path = resolve(path)
+        ensure_dir(path.parent)
+        joblib.dump(self, path)
 
     @staticmethod
     def load(path: str | Path) -> "Preprocessor":
