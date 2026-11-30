@@ -89,21 +89,46 @@ are fraudulent. Two facts drive every design choice:
 
 ## 🏗️ System architecture
 
-```mermaid
-flowchart LR
-    A[Raw transactions<br/>Time, V1..V28, Amount] --> B[Preprocess<br/>stratified split<br/>scale Time/Amount<br/>fit on train only]
-    B --> C{Train}
-    C --> D[Baselines<br/>LogReg · RandomForest]
-    C --> E[MLP<br/>weighted BCE / focal]
-    C --> F[Autoencoder<br/>legit-only]
-    D & E & F --> G[Evaluate<br/>PR-AUC · ROC · P/R/F1<br/>curves · failure cases]
-    E --> H[Red-team<br/>FGSM / PGD evasion]
-    E --> I[Monitoring<br/>PSI drift · alert queue]
-    E --> J[Streamlit demo<br/>score transactions]
+```text
+             ┌──────────────────────────────┐
+             │  Raw transactions            │
+             │  Time, V1..V28, Amount       │
+             └───────────────┬──────────────┘
+                             │
+                             ▼
+             ┌──────────────────────────────┐
+             │  Preprocess                  │
+             │   • stratified split         │
+             │   • scale Time / Amount      │
+             │   • fit on TRAIN only        │
+             └───────────────┬──────────────┘
+                             │  Train
+          ┌──────────────────┼───────────────────┐
+          ▼                  ▼                    ▼
+   ┌─────────────┐    ┌─────────────┐     ┌────────────────┐
+   │  Baselines  │    │     MLP     │     │  Autoencoder   │
+   │ LogReg · RF │    │ weighted/   │     │  legit-only    │
+   │             │    │ focal BCE   │     │ (anomaly)      │
+   └──────┬──────┘    └──────┬──────┘     └───────┬────────┘
+          └──────────────────┼────────────────────┘
+                             ▼
+             ┌──────────────────────────────┐
+             │  Evaluate                    │
+             │  PR-AUC · ROC · P/R/F1       │
+             │  curves · failure cases      │
+             └──────────────────────────────┘
+                             │   best model = MLP
+          ┌──────────────────┼───────────────────┐
+          ▼                  ▼                    ▼
+   ┌─────────────┐    ┌─────────────┐     ┌────────────────┐
+   │  Red-team   │    │ Monitoring  │     │  Streamlit     │
+   │ FGSM / PGD  │    │ PSI drift · │     │  demo          │
+   │  evasion    │    │ alert queue │     │  (scoring UI)  │
+   └─────────────┘    └─────────────┘     └────────────────┘
 ```
 
-Data flows left-to-right: raw transactions are preprocessed once, four models are
-trained, and the best supervised model (the MLP) feeds the evaluation,
+Data flows top-to-bottom: raw transactions are preprocessed once, four models are
+trained and compared, and the best supervised model (the MLP) feeds the
 red-team, monitoring and demo stages.
 
 ## 🛠️ Technology stack
