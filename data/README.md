@@ -20,14 +20,20 @@ Bruxelles (ULB).
 ### How to download
 
 ```bash
-# Option A — Kaggle CLI (needs ~/.kaggle/kaggle.json API token)
+# Option A (recommended) — anonymous download from OpenML, no account needed
+python -m data.download_real
+
+# Option B — Kaggle CLI (needs ~/.kaggle/kaggle.json API token)
 pip install kaggle
 kaggle datasets download -d mlg-ulb/creditcardfraud -p data/ --unzip
 
-# Option B — download creditcard.csv manually from the Kaggle page into data/
+# Option C — download creditcard.csv manually from the Kaggle page into data/
 ```
 
 Once `data/creditcard.csv` exists, every script uses it automatically.
+
+> **Note:** the OpenML copy (dataset 1597) omits the original `Time` column,
+> leaving 29 features (`V1…V28`, `Amount`). The pipeline handles this automatically.
 
 ### Citation
 
