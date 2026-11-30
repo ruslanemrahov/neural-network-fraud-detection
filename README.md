@@ -84,18 +84,24 @@ python -m monitoring.drift_monitor       # PSI data-drift report
 ## 5. Results (summary)
 
 Metrics are written to `outputs/metrics.json` and plots to `reports/figures/`.
-The headline metric is **PR-AUC (Average Precision)**. A representative run on the
-synthetic benchmark:
+The headline metric is **PR-AUC (Average Precision)**. Held-out test set
+(12,000 rows, 36 frauds) on the synthetic benchmark (seed 42):
 
-| Model | PR-AUC | ROC-AUC | Recall @ fixed threshold | Precision |
-|-------|:------:|:-------:|:------------------------:|:---------:|
-| Logistic Regression (baseline) | see `outputs/` | | | |
-| Random Forest (baseline) | | | | |
-| **MLP (ours)** | | | | |
-| **Autoencoder (ours)** | | | | |
+| Model | PR-AUC | ROC-AUC | Precision | Recall | F1 |
+|-------|:------:|:-------:|:---------:|:------:|:--:|
+| **MLP (ours)** | **0.648** | 0.989 | 0.714 | 0.417 | 0.526 |
+| Logistic Regression (baseline) | 0.624 | 0.989 | 0.739 | 0.472 | 0.576 |
+| Random Forest (baseline) | 0.494 | 0.992 | 0.714 | 0.278 | 0.400 |
+| Autoencoder (ours) | 0.075 | 0.916 | 0.112 | 0.472 | 0.181 |
 
-> Run `python -m src.evaluate` to populate this table for your environment; exact numbers
-> depend on the dataset (real vs. synthetic) and seed.
+The **MLP wins on PR-AUC**. Note the random forest has the *highest* ROC-AUC yet a
+much *lower* PR-AUC — a reminder that under 0.3% prevalence ROC-AUC flatters a
+model and **PR-AUC is the metric that matters**. Full analysis, adversarial
+robustness and monitoring results are in
+[`reports/technical_report.md`](reports/technical_report.md).
+
+> Numbers depend on the dataset (real vs. synthetic) and seed; rerun
+> `python -m src.train --model all && python -m src.evaluate` to reproduce.
 
 ## 6. Repository layout
 
@@ -120,12 +126,15 @@ synthetic benchmark:
 
 ## 7. Team & contributions
 
-| Member | Role | Main responsibility |
-|--------|------|---------------------|
-| **Xaliq Qemberli** | AI Engineer | Neural architectures (MLP, autoencoder), training loop, metrics |
-| **Cosqun Murselov** | Blue Teamer | Evaluation, threshold tuning, drift monitoring & alerting |
-| **Ruslan Amrahov** | Red Teamer | Adversarial attacks, evasion testing, failure-case analysis |
-| **Elmar Huseyinli** | Full-stack Developer | Demo application, packaging, CI/CD, project infrastructure |
+This is a **neural-networks** project, so every member worked on the ML/NN core;
+the role in italics only reflects which part each person led.
+
+| Member | Background | Led on |
+|--------|------------|--------|
+| **Xaliq Qemberli** | *AI Engineer* | Data pipeline, neural architectures (MLP, autoencoder), training loop |
+| **Cosqun Murselov** | *Blue Teamer* | Metrics (PR-AUC), evaluation & baseline comparison, drift monitoring & alerting |
+| **Ruslan Amrahov** | *Red Teamer* | EDA, imbalance/focal losses, adversarial robustness & failure cases |
+| **Elmar Huseyinli** | *Full-stack Developer* | Baselines, demo app, packaging, CI/CD |
 
 Full statement in [`CONTRIBUTORS.md`](CONTRIBUTORS.md).
 
