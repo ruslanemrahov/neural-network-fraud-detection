@@ -20,5 +20,9 @@ streamlit>=1.30
 # Model persistence
 joblib>=1.3
 
+# Report generation (PDF from Markdown)
+markdown>=3.5
+weasyprint>=60.0
+
 # Testing
 pytest>=7.4

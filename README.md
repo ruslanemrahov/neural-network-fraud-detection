@@ -175,17 +175,20 @@ detection · PR-AUC / Average Precision · FGSM (Goodfellow et al., 2015) & PGD
 
 ## 💾 Dataset
 
-The target benchmark is the public, anonymised **Credit Card Fraud Detection**
-dataset (ULB — 284,807 transactions, 492 frauds = 0.172%). Features `V1…V28` are
-PCA components released by the publishers to protect privacy. It is **not
-redistributed** here (ODbL licence) — see [`data/README.md`](data/README.md) to
-download it.
+The benchmark is the real, public **ULB Credit Card Fraud Detection** dataset —
+**284,807 transactions, 492 frauds (0.17%)**. Features `V1…V28` are PCA components
+released by the publishers to protect privacy. Download it **anonymously from
+OpenML** (no Kaggle account needed):
 
-> 🧪 **No download required.** If `data/creditcard.csv` is absent, every script
-> falls back to [`data/generate_synthetic.py`](data/generate_synthetic.py), which
-> reproduces the same schema and a realistic **0.30% fraud rate** on fully
-> synthetic, non-sensitive data — so training, evaluation and the demo all work
-> out of the box.
+```bash
+python -m data.download_real     # -> data/creditcard.csv (used automatically)
+```
+
+> 🧪 **No download required either.** If `data/creditcard.csv` is absent, every
+> script falls back to [`data/generate_synthetic.py`](data/generate_synthetic.py),
+> which reproduces the same schema and imbalance on fully synthetic, non-sensitive
+> data — so training, evaluation and the demo all work out of the box. See
+> [`data/README.md`](data/README.md) for citation and licence.
 
 ## 🚀 Quickstart
 
@@ -194,8 +197,10 @@ download it.
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. Create non-sensitive sample data (skip if you downloaded creditcard.csv)
-python -m data.generate_synthetic
+# 2. Get data: real dataset from OpenML …
+python -m data.download_real
+#    … or a synthetic fallback that needs no download
+# python -m data.generate_synthetic
 
 # 3. Train everything (baselines + MLP + autoencoder)
 python -m src.train --model all
@@ -229,27 +234,30 @@ monitoring and the demo treat them identically.
 
 ## 📊 Results
 
-Held-out **test set** (12,000 rows, 36 frauds), synthetic benchmark, seed 42.
-Primary metric: **PR-AUC**.
+Held-out **test set** of the **real ULB dataset** (56,962 rows, 98 frauds).
+Primary metric: **PR-AUC**. Probabilities are **isotonic-calibrated on validation**.
 
-| Model | PR-AUC | ROC-AUC | Precision | Recall | F1 |
-|-------|:------:|:-------:|:---------:|:------:|:--:|
-| **🏆 MLP (ours)** | **0.648** | 0.989 | 0.714 | 0.417 | 0.526 |
-| Logistic Regression | 0.624 | 0.989 | 0.739 | 0.472 | 0.576 |
-| Random Forest | 0.494 | 0.992 | 0.714 | 0.278 | 0.400 |
-| Autoencoder (ours) | 0.075 | 0.916 | 0.112 | 0.472 | 0.181 |
+| Model | PR-AUC | ROC-AUC | Precision | Recall | F1 | Brier (raw→cal.) |
+|-------|:------:|:-------:|:---------:|:------:|:--:|:----------------:|
+| **🏆 Random Forest** | **0.830** | 0.953 | 0.872 | 0.837 | 0.854 | 0.0004→0.0004 |
+| **MLP (ours)** | 0.723 | **0.971** | 0.835 | 0.827 | 0.831 | 0.0203→**0.0006** |
+| Logistic Regression | 0.700 | 0.971 | 0.800 | 0.816 | 0.808 | 0.0227→0.0006 |
+| Autoencoder (ours) | 0.106 | 0.951 | 0.121 | 0.857 | 0.212 | 0.0645→0.0015 |
 
 **Takeaways**
 
-- 🏆 The **supervised MLP wins** on PR-AUC (0.648), ahead of the baselines.
-- ⚠️ The random forest has the **highest ROC-AUC yet the lowest PR-AUC** — a vivid
-  reminder that under 0.3% prevalence, **ROC-AUC flatters a model** and PR-AUC is
-  the metric that reflects an analyst's real experience.
-- 📉 The autoencoder is weak here (fraud overlaps "normal" rather than being an
-  extreme outlier) but remains useful for catching *novel* patterns without labels.
+- 🌲 On this low-dimensional PCA-feature tabular data the **Random Forest baseline
+  wins** on PR-AUC (0.830) — an honest, well-known result. The **MLP is competitive**
+  (0.723) and has the **best ROC-AUC (0.971)**.
+- ⚠️ Highest ROC-AUC ≠ best model: under 0.17% prevalence **ROC-AUC flatters**, and
+  **PR-AUC** is what reflects an analyst's real experience.
+- 🎯 **Calibration is a clear win** — isotonic calibration cut the MLP's Brier score
+  **~33×** (0.0203→0.0006) and gave it a sensible threshold (0.89 instead of ~0.999).
+- 📉 The autoencoder is weak (real fraud overlaps "normal") but catches *novel*
+  patterns without labels.
 
-Plots live in [`reports/figures/`](reports/figures/); the full write-up is in
-[`reports/technical_report.md`](reports/technical_report.md).
+Plots live in [`reports/figures/`](reports/figures/); the full write-up (PDF) is in
+[`reports/technical_report.pdf`](reports/technical_report.pdf).
 
 ## 🗡️ Adversarial robustness (red-team)
 
@@ -258,24 +266,24 @@ look legitimate. We attack the trained MLP's true frauds with white-box evasion:
 
 | Attack | ε | Detection rate | Evasion rate |
 |--------|:--:|:-------------:|:------------:|
-| *(clean)* | – | 0.417 | – |
-| FGSM | 0.05 | 0.361 | 0.639 |
-| FGSM | 0.20 | 0.222 | 0.778 |
-| FGSM | 1.00 | 0.000 | 1.000 |
-| PGD (20 steps) | 0.30 | 0.139 | 0.861 |
+| *(clean)* | – | 0.827 | – |
+| FGSM | 0.05 | 0.816 | 0.184 |
+| FGSM | 0.20 | 0.776 | 0.224 |
+| FGSM | 1.00 | 0.541 | 0.459 |
+| PGD (20 steps) | 0.30 | 0.745 | 0.255 |
 
-**All 36 test frauds** became evadable with a median perturbation of only
-**ε = 0.05** standardised units. The model is accurate but **not robust** — a
-concrete argument against deploying a single undefended classifier.
+On the real data the model is **partially robust**: **37 of 98** frauds never flip
+within ε ≤ 2.0 (median flip ε = 0.50), but a determined attacker still evades a
+large share at high ε — motivating adversarial training as future work.
 
 ## 📡 Monitoring (blue-team)
 
 - **Drift detection (PSI).** `monitoring/drift_monitor.py` compares live traffic to
   the training distribution feature-by-feature. On deliberately drifted traffic it
-  fires correctly: max **PSI = 2.00** on `V10` → **ALERT**.
+  fires correctly: max **PSI = 2.82** on `V14` → **ALERT** (undrifted stays stable).
 - **Alerting.** `monitoring/alerting.py` turns scores into a severity-ranked queue:
-  21 alerts from 12,000 transactions (0.18% alert rate) with **queue precision
-  0.71** — a short, mostly-correct review list.
+  97 alerts from 56,962 transactions (0.17% alert rate) with **queue precision
+  0.84** — a short, mostly-correct review list.
 
 ## 🖥️ Interactive demo
 
