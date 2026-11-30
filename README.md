@@ -1,150 +1,303 @@
-# Neural Network-Based Financial Fraud Detection
+<div align="center">
 
-> Group Project — **Neural Networks**, Fall 2026
-> Azerbaijan State Oil and Industry University (ASOIU)
-> Topic #14: *Classify suspicious financial transactions under severe class imbalance.*
+# 🛡️ Neural Network-Based Financial Fraud Detection
+
+**Detecting rare fraudulent transactions under severe class imbalance — with neural networks, adversarial testing and production monitoring.**
+
+Group project · *Neural Networks* · Fall 2026 · Azerbaijan State Oil and Industry University (ASOIU)
+Topic #14 — *Classify suspicious financial transactions under severe class imbalance.*
 
 [![CI](https://github.com/ruslanemrahov/neural-network-fraud-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/ruslanemrahov/neural-network-fraud-detection/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![PyTorch](https://img.shields.io/badge/PyTorch-2.1%2B-ee4c2c)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3%2B-f7931e)
+![Streamlit](https://img.shields.io/badge/Streamlit-demo-ff4b4b)
 ![License](https://img.shields.io/badge/license-MIT-green)
+![Tests](https://img.shields.io/badge/tests-19%20passing-brightgreen)
+
+</div>
 
 ---
 
-## 1. Problem statement
+## 📑 Table of contents
 
-Payment fraud is a **needle-in-a-haystack** problem: fewer than **0.2%** of transactions
-are fraudulent, yet each missed fraud is expensive and each false alarm annoys a real
-customer. Because of this extreme imbalance, plain *accuracy* is meaningless — a model
-that predicts "legitimate" for everything already scores ~99.8%.
+1. [What this project does](#-what-this-project-does)
+2. [Why it is hard](#-why-it-is-hard)
+3. [Key features](#-key-features)
+4. [System architecture](#-system-architecture)
+5. [Technology stack](#-technology-stack)
+6. [Repository layout](#-repository-layout)
+7. [Dataset](#-dataset)
+8. [Quickstart](#-quickstart)
+9. [The models](#-the-models)
+10. [Results](#-results)
+11. [Adversarial robustness (red-team)](#-adversarial-robustness-red-team)
+12. [Monitoring (blue-team)](#-monitoring-blue-team)
+13. [Interactive demo](#-interactive-demo)
+14. [Testing & CI](#-testing--ci)
+15. [Responsible use](#-responsible-use)
+16. [Team](#-team--contributions)
 
-| | |
-|---|---|
-| **Input** | A single transaction: time, amount, and 28 anonymised features `V1…V28`. |
-| **Output** | A fraud-risk score in `[0, 1]` and a binary decision at a tuned threshold. |
-| **Target users** | Bank fraud-operations / SOC analysts who triage flagged transactions. |
-| **Success criteria** | High **recall** on fraud while keeping **precision** usable; we optimise **PR-AUC**, not accuracy. |
+---
 
-## 2. Approach
+## 🎯 What this project does
 
-We build and compare three families of models:
+This is an **end-to-end fraud-detection system**, not just a single model. Given a
+payment transaction, it produces a **fraud-risk score in `[0, 1]`** and a
+`FRAUD` / `LEGIT` decision at a tunable threshold. Around that core model it adds
+everything a real deployment needs:
 
-1. **Baselines** (scikit-learn): Logistic Regression and Random Forest with class weights.
-2. **Supervised MLP** (PyTorch): feed-forward net with a class-weighted / focal loss.
-3. **Autoencoder** (PyTorch): trained *only on legitimate* transactions; fraud is detected
-   as **high reconstruction error** (unsupervised anomaly detection).
+| Stage | What happens |
+|-------|--------------|
+| **Train** | Learns four models (MLP, autoencoder, + two baselines) on imbalanced data |
+| **Evaluate** | Compares them with imbalance-aware metrics, curves and failure cases |
+| **Attack** | Red-teams the neural net with adversarial evasion to measure robustness |
+| **Monitor** | Detects data drift (PSI) and turns scores into a ranked analyst alert queue |
+| **Demo** | An interactive Streamlit app for single- and batch-transaction scoring |
 
-The team also ships what a real deployment needs beyond a notebook:
+> **Input:** `Time`, `Amount`, and 28 anonymised PCA features `V1…V28`.
+> **Output:** a calibrated fraud-risk score and a decision.
+> **User:** a fraud-operations analyst triaging a queue of flagged transactions.
 
-- a **red-team** module that crafts adversarial transactions to probe evasion and
-  documents failure cases;
-- a **blue-team monitoring** module with threshold tuning, PSI-based data-drift
-  detection and alerting;
-- an interactive **Streamlit demo** for fraud-risk scoring on non-sensitive sample data.
+## 🧩 Why it is hard
 
-## 3. Dataset
+Fraud is a **needle-in-a-haystack** problem — well under **0.3%** of transactions
+are fraudulent. Two facts drive every design choice:
 
-We target the public, anonymised **Credit Card Fraud Detection** dataset
-(ULB Machine Learning Group, distributed via Kaggle). Features `V1…V28` are the result
-of a PCA transform applied by the publishers to protect confidentiality; only `Time`
-and `Amount` are raw. See [`data/README.md`](data/README.md) for citation, licence notes
-and download instructions.
+- **Accuracy is useless.** A model that always predicts "legitimate" scores
+  ~99.7% accuracy and catches *zero* fraud. We optimise **PR-AUC (Average
+  Precision)** and **recall at a usable precision** instead.
+- **Errors are asymmetric.** A missed fraud is expensive; a false alarm wastes
+  analyst time. The decision threshold is chosen deliberately on validation data
+  and exposed as a knob.
 
-> **The repository runs without the download.** If `data/creditcard.csv` is absent, every
-> script falls back to a **synthetic generator** (`data/generate_synthetic.py`) that
-> reproduces the same schema and class imbalance, so training, evaluation and the demo
-> all work out of the box on non-sensitive data.
+## ✨ Key features
 
-## 4. Quickstart
+- 🧠 **Two neural networks** — a supervised **MLP** and an unsupervised
+  **autoencoder** — plus strong **classical baselines** behind one shared
+  interface.
+- ⚖️ **Imbalance-first** — class-weighted / focal loss, stratified splits,
+  PR-AUC-centred evaluation, threshold selection on validation only.
+- 🔒 **Leakage-safe pipeline** — the scaler is fit on training data only.
+- 🗡️ **Adversarial red-team** — FGSM & PGD evasion attacks quantify how easily the
+  model is fooled.
+- 📡 **Production monitoring** — PSI data-drift alerts + a severity-ranked alert
+  queue with queue-precision reporting.
+- 🖥️ **Interactive demo** — a Streamlit app for live scoring.
+- 🔁 **Fully reproducible** — a synthetic data generator means the whole project
+  runs with **no dataset download**. CI runs tests + a smoke train/evaluate.
+
+## 🏗️ System architecture
+
+```mermaid
+flowchart LR
+    A[Raw transactions<br/>Time, V1..V28, Amount] --> B[Preprocess<br/>stratified split<br/>scale Time/Amount<br/>fit on train only]
+    B --> C{Train}
+    C --> D[Baselines<br/>LogReg · RandomForest]
+    C --> E[MLP<br/>weighted BCE / focal]
+    C --> F[Autoencoder<br/>legit-only]
+    D & E & F --> G[Evaluate<br/>PR-AUC · ROC · P/R/F1<br/>curves · failure cases]
+    E --> H[Red-team<br/>FGSM / PGD evasion]
+    E --> I[Monitoring<br/>PSI drift · alert queue]
+    E --> J[Streamlit demo<br/>score transactions]
+```
+
+Data flows left-to-right: raw transactions are preprocessed once, four models are
+trained, and the best supervised model (the MLP) feeds the evaluation,
+red-team, monitoring and demo stages.
+
+## 🛠️ Technology stack
+
+| Layer | Technology | Why |
+|-------|------------|-----|
+| **Language** | Python 3.10+ | Standard for ML; rich ecosystem |
+| **Deep learning** | **PyTorch 2.1+** | Defines the MLP & autoencoder; gradients also power the red-team attacks |
+| **Classical ML** | **scikit-learn 1.3+** | Baselines (LogReg, RandomForest), metrics, splits, scalers |
+| **Data** | **pandas**, **NumPy**, **SciPy** | Data wrangling and numerics |
+| **Visualisation** | **matplotlib**, **seaborn** | PR/ROC curves, learning curves, confusion matrix |
+| **Demo app** | **Streamlit 1.30+** | Zero-boilerplate interactive web UI |
+| **Persistence** | **joblib**, `torch.save` | Saving preprocessor, sklearn and neural models |
+| **Config** | **PyYAML** | Single `config.yaml` drives every script |
+| **Testing / CI** | **pytest**, **GitHub Actions** | 19 unit tests + smoke pipeline on every push |
+
+**Techniques:** stratified sampling · RobustScaler · `BCEWithLogitsLoss` with
+`pos_weight` · Focal Loss (Lin et al., 2017) · reconstruction-error anomaly
+detection · PR-AUC / Average Precision · FGSM (Goodfellow et al., 2015) & PGD
+(Madry et al., 2018) · Population Stability Index (PSI).
+
+## 📁 Repository layout
+
+```
+.
+├── config.yaml              # single source of truth for all hyperparameters
+├── data/
+│   ├── generate_synthetic.py   # synthetic dataset (same schema & imbalance)
+│   └── README.md               # real-dataset citation, licence & download
+├── src/
+│   ├── data/                # preprocessing, splits, torch Dataset
+│   ├── models/              # baseline.py · mlp.py · autoencoder.py · losses.py
+│   ├── utils/               # metrics.py · plots.py · common.py
+│   ├── train.py             # train every model
+│   └── evaluate.py          # test-set metrics, comparison, plots, examples
+├── redteam/                 # adversarial.py · attack_simulation.py   (evasion)
+├── monitoring/              # drift_monitor.py · alerting.py          (drift/alerts)
+├── app/streamlit_app.py     # interactive demo
+├── notebooks/               # exploratory data analysis
+├── tests/                   # 19 pytest unit tests
+├── reports/                 # technical_report.md · innovation_brief.md · figures/
+└── .github/workflows/ci.yml # CI
+```
+
+## 💾 Dataset
+
+The target benchmark is the public, anonymised **Credit Card Fraud Detection**
+dataset (ULB — 284,807 transactions, 492 frauds = 0.172%). Features `V1…V28` are
+PCA components released by the publishers to protect privacy. It is **not
+redistributed** here (ODbL licence) — see [`data/README.md`](data/README.md) to
+download it.
+
+> 🧪 **No download required.** If `data/creditcard.csv` is absent, every script
+> falls back to [`data/generate_synthetic.py`](data/generate_synthetic.py), which
+> reproduces the same schema and a realistic **0.30% fraud rate** on fully
+> synthetic, non-sensitive data — so training, evaluation and the demo all work
+> out of the box.
+
+## 🚀 Quickstart
 
 ```bash
 # 1. Environment
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# 2. Generate non-sensitive sample data (skip if you placed creditcard.csv in data/)
+# 2. Create non-sensitive sample data (skip if you downloaded creditcard.csv)
 python -m data.generate_synthetic
 
-# 3. Train every model (baselines + MLP + autoencoder)
+# 3. Train everything (baselines + MLP + autoencoder)
 python -m src.train --model all
 
-# 4. Evaluate on the held-out test set and write metrics + plots
+# 4. Evaluate on the held-out test set -> metrics + plots
 python -m src.evaluate
 
-# 5. Launch the interactive demo
+# 5. Launch the interactive demo  ->  http://localhost:8501
 streamlit run app/streamlit_app.py
 ```
 
-### Red-team & monitoring
+Optional analyses:
 
 ```bash
-python -m redteam.attack_simulation      # adversarial evasion + failure cases
-python -m monitoring.drift_monitor       # PSI data-drift report
+python -m redteam.attack_simulation    # adversarial evasion + failure cases
+python -m monitoring.drift_monitor     # PSI data-drift report
+python -m monitoring.alerting          # analyst alert queue
 ```
 
-## 5. Results (summary)
+## 🧠 The models
 
-Metrics are written to `outputs/metrics.json` and plots to `reports/figures/`.
-The headline metric is **PR-AUC (Average Precision)**. Held-out test set
-(12,000 rows, 36 frauds) on the synthetic benchmark (seed 42):
+| Model | Type | How it works |
+|-------|------|--------------|
+| **Logistic Regression** | baseline | Linear, `class_weight="balanced"`; interpretable reference |
+| **Random Forest** | baseline | Non-linear tabular ensemble; a strong bar to clear |
+| **MLP** | neural, supervised | `[64,32,16]` + BatchNorm + Dropout → 1 logit; trained with `pos_weight`-weighted BCE (focal optional) and early stopping on validation PR-AUC |
+| **Autoencoder** | neural, unsupervised | Encoder `[20,14,7]`; trained on **legit only** → fraud = high reconstruction error, calibrated to a `[0,1]` anomaly score |
+
+All four share one interface — `predict_proba(X) → P(fraud)` — so evaluation,
+monitoring and the demo treat them identically.
+
+## 📊 Results
+
+Held-out **test set** (12,000 rows, 36 frauds), synthetic benchmark, seed 42.
+Primary metric: **PR-AUC**.
 
 | Model | PR-AUC | ROC-AUC | Precision | Recall | F1 |
 |-------|:------:|:-------:|:---------:|:------:|:--:|
-| **MLP (ours)** | **0.648** | 0.989 | 0.714 | 0.417 | 0.526 |
-| Logistic Regression (baseline) | 0.624 | 0.989 | 0.739 | 0.472 | 0.576 |
-| Random Forest (baseline) | 0.494 | 0.992 | 0.714 | 0.278 | 0.400 |
+| **🏆 MLP (ours)** | **0.648** | 0.989 | 0.714 | 0.417 | 0.526 |
+| Logistic Regression | 0.624 | 0.989 | 0.739 | 0.472 | 0.576 |
+| Random Forest | 0.494 | 0.992 | 0.714 | 0.278 | 0.400 |
 | Autoencoder (ours) | 0.075 | 0.916 | 0.112 | 0.472 | 0.181 |
 
-The **MLP wins on PR-AUC**. Note the random forest has the *highest* ROC-AUC yet a
-much *lower* PR-AUC — a reminder that under 0.3% prevalence ROC-AUC flatters a
-model and **PR-AUC is the metric that matters**. Full analysis, adversarial
-robustness and monitoring results are in
+**Takeaways**
+
+- 🏆 The **supervised MLP wins** on PR-AUC (0.648), ahead of the baselines.
+- ⚠️ The random forest has the **highest ROC-AUC yet the lowest PR-AUC** — a vivid
+  reminder that under 0.3% prevalence, **ROC-AUC flatters a model** and PR-AUC is
+  the metric that reflects an analyst's real experience.
+- 📉 The autoencoder is weak here (fraud overlaps "normal" rather than being an
+  extreme outlier) but remains useful for catching *novel* patterns without labels.
+
+Plots live in [`reports/figures/`](reports/figures/); the full write-up is in
 [`reports/technical_report.md`](reports/technical_report.md).
 
-> Numbers depend on the dataset (real vs. synthetic) and seed; rerun
-> `python -m src.train --model all && python -m src.evaluate` to reproduce.
+## 🗡️ Adversarial robustness (red-team)
 
-## 6. Repository layout
+A fraud detector is an **adversarial** system — the fraudster actively tries to
+look legitimate. We attack the trained MLP's true frauds with white-box evasion:
 
+| Attack | ε | Detection rate | Evasion rate |
+|--------|:--:|:-------------:|:------------:|
+| *(clean)* | – | 0.417 | – |
+| FGSM | 0.05 | 0.361 | 0.639 |
+| FGSM | 0.20 | 0.222 | 0.778 |
+| FGSM | 1.00 | 0.000 | 1.000 |
+| PGD (20 steps) | 0.30 | 0.139 | 0.861 |
+
+**All 36 test frauds** became evadable with a median perturbation of only
+**ε = 0.05** standardised units. The model is accurate but **not robust** — a
+concrete argument against deploying a single undefended classifier.
+
+## 📡 Monitoring (blue-team)
+
+- **Drift detection (PSI).** `monitoring/drift_monitor.py` compares live traffic to
+  the training distribution feature-by-feature. On deliberately drifted traffic it
+  fires correctly: max **PSI = 2.00** on `V10` → **ALERT**.
+- **Alerting.** `monitoring/alerting.py` turns scores into a severity-ranked queue:
+  21 alerts from 12,000 transactions (0.18% alert rate) with **queue precision
+  0.71** — a short, mostly-correct review list.
+
+## 🖥️ Interactive demo
+
+```bash
+streamlit run app/streamlit_app.py     # then open http://localhost:8501
 ```
-.
-├── config.yaml              # single source of truth for all hyperparameters
-├── data/                    # dataset docs + synthetic generator (no raw data committed)
-├── src/
-│   ├── data/                # preprocessing, splits, torch Dataset
-│   ├── models/              # baseline, MLP, autoencoder
-│   ├── utils/               # metrics, plotting, seeding
-│   ├── train.py             # training entry point
-│   └── evaluate.py          # evaluation + threshold selection
-├── redteam/                 # adversarial attacks & failure-case analysis  (Ruslan)
-├── monitoring/              # drift detection & alerting                    (Cosqun)
-├── app/                     # Streamlit fraud-risk scoring demo             (Elmar)
-├── notebooks/               # exploratory data analysis
-├── tests/                   # unit tests (pytest)
-├── reports/                 # technical report & innovation brief
-└── .github/workflows/       # CI
+
+- **🔍 Single transaction** — enter `Time`, `Amount` and (optionally) the PCA
+  features; get a risk score, gauge and decision.
+- **📦 Batch scoring** — upload a CSV (or load the bundled sample); the app scores
+  every row, ranks by risk, highlights alerts and offers a scored-CSV download.
+- Pick the model and tune the threshold live in the sidebar.
+
+## 🧪 Testing & CI
+
+```bash
+pytest -q        # 19 unit tests: metrics, preprocessing, models, attacks, drift
 ```
 
-## 7. Team & contributions
+[GitHub Actions](.github/workflows/ci.yml) runs the test suite **and** a smoke
+train + evaluate on every push/PR to `main`.
+
+## ⚖️ Responsible use
+
+Academic prototype. Uses only legally obtainable, anonymised or synthetic data,
+protects privacy, and makes **no claim of safety-critical deployment readiness**.
+Generative-AI assistance used during development is disclosed in
+[§10 of the technical report](reports/technical_report.md).
+
+## 👥 Team & contributions
 
 This is a **neural-networks** project, so every member worked on the ML/NN core;
-the role in italics only reflects which part each person led.
+the background in italics only reflects which part each person led.
 
 | Member | Background | Led on |
 |--------|------------|--------|
-| **Xaliq Qemberli** | *AI Engineer* | Data pipeline, neural architectures (MLP, autoencoder), training loop |
-| **Cosqun Murselov** | *Blue Teamer* | Metrics (PR-AUC), evaluation & baseline comparison, drift monitoring & alerting |
-| **Ruslan Amrahov** | *Red Teamer* | EDA, imbalance/focal losses, adversarial robustness & failure cases |
+| **Xaliq Qemberli** | *AI Engineer* | Data pipeline, MLP & autoencoder, training loop |
+| **Cosqun Murselov** | *Blue Teamer* | Metrics (PR-AUC), evaluation & comparison, drift & alerting |
+| **Ruslan Amrahov** | *Red Teamer* | EDA, imbalance/focal losses, adversarial robustness |
 | **Elmar Huseyinli** | *Full-stack Developer* | Baselines, demo app, packaging, CI/CD |
 
 Full statement in [`CONTRIBUTORS.md`](CONTRIBUTORS.md).
 
-## 8. Responsible use
+---
 
-This is an academic prototype. It uses only legally obtainable, anonymised data and makes
-**no claim of safety-critical deployment readiness**. Any generative-AI assistance used
-during development is disclosed in the technical report, per the course's academic-integrity
-policy. See [`reports/technical_report.md`](reports/technical_report.md).
+<div align="center">
 
-## License
+**License:** [MIT](LICENSE) · Built for ASOIU Neural Networks, Fall 2026
 
-MIT — see [`LICENSE`](LICENSE).
+</div>
