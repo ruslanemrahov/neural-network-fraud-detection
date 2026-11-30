@@ -22,6 +22,7 @@ from src.data.preprocess import prepare_data
 from src.models.autoencoder import AutoEncoder
 from src.models.baseline import SklearnModel
 from src.models.mlp import MLP
+from src.utils.calibration import apply_calibrator, brier, fit_calibrator, reliability_curve
 from src.utils.common import ensure_dir, load_config, resolve, set_seed
 from src.utils.metrics import compute_metrics, select_threshold
 from src.utils import plots
@@ -53,14 +54,6 @@ def _load_models(cfg: dict) -> dict:
     return models
 
 
-def _stored_threshold(name: str, cfg: dict) -> float | None:
-    hist = resolve(cfg["paths"]["outputs"]) / f"history_{name}.json"
-    if hist.exists():
-        with open(hist, encoding="utf-8") as fh:
-            return json.load(fh).get("threshold")
-    return None
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate trained fraud models.")
     parser.add_argument("--config", default=None)
@@ -77,21 +70,36 @@ def main() -> None:
 
     results: dict[str, dict] = {}
     test_scores_by_model: dict[str, np.ndarray] = {}
+    test_raw_by_model: dict[str, np.ndarray] = {}
+    reliability: dict[str, tuple] = {}
 
     for name, model in models.items():
-        val_scores = model.predict_proba(splits.X_val)
-        test_scores = model.predict_proba(splits.X_test)
-        thr = _stored_threshold(name, cfg)
-        if thr is None:  # baselines: pick on validation, not test
-            thr = select_threshold(
-                splits.y_val, val_scores,
-                strategy=cfg["evaluate"]["threshold_strategy"],
-                min_precision=cfg["evaluate"]["min_precision"],
-            )
+        val_raw = model.predict_proba(splits.X_val)
+        test_raw = model.predict_proba(splits.X_test)
+
+        # Calibrate on validation (isotonic, monotone -> preserves ranking), then
+        # apply to test. The threshold is chosen on the CALIBRATED validation
+        # scores, which keeps it in a meaningful probability range.
+        cal = fit_calibrator(val_raw, splits.y_val, method="isotonic")
+        val_scores = apply_calibrator(cal, val_raw)
+        test_scores = apply_calibrator(cal, test_raw)
+
+        thr = select_threshold(
+            splits.y_val, val_scores,
+            strategy=cfg["evaluate"]["threshold_strategy"],
+            min_precision=cfg["evaluate"]["min_precision"],
+        )
         m = compute_metrics(splits.y_test, test_scores, thr)
-        results[name] = m.to_dict()
+        d = m.to_dict()
+        d["brier_raw"] = brier(splits.y_test, test_raw)
+        d["brier_calibrated"] = brier(splits.y_test, test_scores)
+        results[name] = d
         test_scores_by_model[name] = test_scores
-        print(f"[eval] {name:<20} {m.summary()}")
+        test_raw_by_model[name] = test_raw
+        centres, obs, _ = reliability_curve(splits.y_test, test_scores)
+        reliability[name] = (centres, obs)
+        print(f"[eval] {name:<20} {m.summary()}  "
+              f"Brier {d['brier_raw']:.4f}->{d['brier_calibrated']:.4f}")
 
     # --- persist metrics --------------------------------------------------- #
     out = ensure_dir(resolve(cfg["paths"]["outputs"]))
@@ -110,6 +118,16 @@ def main() -> None:
     fig_dir = cfg["paths"]["figures"]
     plots.plot_pr_curves(test_scores_by_model, splits.y_test, f"{fig_dir}/pr_curves.png")
     plots.plot_roc_curves(test_scores_by_model, splits.y_test, f"{fig_dir}/roc_curves.png")
+
+    # Reliability diagram: all models calibrated, plus the best model's RAW curve
+    # so the calibration improvement is visible.
+    best_for_rel = max(results, key=lambda k: results[k]["pr_auc"])
+    rel_centres, rel_obs, _ = reliability_curve(splits.y_test, test_raw_by_model[best_for_rel])
+    rel_plot = {f"{best_for_rel} (raw)": (rel_centres, rel_obs)}
+    for nm, curve in reliability.items():
+        rel_plot[f"{nm} (cal.)"] = curve
+    plots.plot_reliability(rel_plot, f"{fig_dir}/reliability.png")
+
     for name in ("mlp", "autoencoder"):
         hist_path = out / f"history_{name}.json"
         if hist_path.exists():

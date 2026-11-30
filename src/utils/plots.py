@@ -73,6 +73,23 @@ def plot_learning_curve(history: dict, name: str, out: str) -> Path:
     return _save(fig, out)
 
 
+def plot_reliability(curves: dict, out: str) -> Path:
+    """Reliability diagram: predicted probability vs observed fraud fraction.
+
+    `curves` maps a label -> (mean_pred, observed_frac) arrays. A perfectly
+    calibrated model lies on the diagonal.
+    """
+    fig, ax = plt.subplots(figsize=(5.5, 5))
+    ax.plot([0, 1], [0, 1], ls="--", c="grey", lw=1, label="perfect")
+    for label, (pred, obs) in curves.items():
+        ax.plot(pred, obs, marker="o", ms=4, label=label)
+    ax.set_xlabel("Mean predicted probability")
+    ax.set_ylabel("Observed fraud fraction")
+    ax.set_title("Reliability diagram (calibration)")
+    ax.legend(loc="upper left"); ax.grid(alpha=0.3)
+    return _save(fig, out)
+
+
 def plot_confusion(y_true, y_pred, name: str, out: str) -> Path:
     fig, ax = plt.subplots(figsize=(4.5, 4))
     ConfusionMatrixDisplay.from_predictions(
