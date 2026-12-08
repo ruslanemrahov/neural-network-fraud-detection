@@ -32,6 +32,9 @@ reports/figures/*.png
 # Web demo cache (generated locally by `python -m web.prepare_demo`)
 web/demo_data.csv
 web/demo_meta.json
+# Web demo runtime files
+web/.server.pid
+web/server.log
 
 # OS / editor
 .DS_Store

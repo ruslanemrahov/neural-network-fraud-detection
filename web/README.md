@@ -36,20 +36,26 @@ browser (static/)  ──fetch──►  FastAPI (server.py)  ──►  trained
 
 ## Run it
 
-From the repository root, with the virtual environment active:
+**Easiest — one command each (handles venv, cache, background, URLs):**
 
 ```bash
-# 0) make sure the trained models exist in artifacts/ (train once if needed)
-python -m src.train
-
-# 1) (optional, recommended) pre-bake the fast demo cache
-python -m web.prepare_demo
-
-# 2) start the server
-python -m web.server          # or: uvicorn web.server:app --port 8000
+./web/start.sh      # starts in the background, prints the local + LAN URLs
+./web/stop.sh       # stops it
+# custom port:  PORT=9000 ./web/start.sh
 ```
 
-Then open **http://localhost:8000**.
+`start.sh` keeps running after you close the terminal; it also prints a
+`http://<your-LAN-IP>:8000` address you can open from a phone or the projector
+laptop on the same Wi-Fi.
+
+**Manual (equivalent):**
+
+```bash
+source .venv/bin/activate
+python -m src.train        # only if artifacts/ don't exist yet
+python -m web.prepare_demo # optional, recommended (fast startup)
+python -m web.server       # then open http://localhost:8000
+```
 
 ## Endpoints
 
