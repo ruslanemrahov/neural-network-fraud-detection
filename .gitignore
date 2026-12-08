@@ -29,6 +29,10 @@ outputs/
 reports/figures/*.png
 !reports/figures/.gitkeep
 
+# Web demo cache (generated locally by `python -m web.prepare_demo`)
+web/demo_data.csv
+web/demo_meta.json
+
 # OS / editor
 .DS_Store
 .idea/

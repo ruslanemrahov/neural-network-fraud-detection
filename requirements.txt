@@ -17,6 +17,11 @@ pyyaml>=6.0
 # Demo application (Elmar)
 streamlit>=1.30
 
+# Real-time web demo (FastAPI backend + static soft UI)
+fastapi>=0.110
+uvicorn>=0.27
+httpx>=0.27        # used by the API test client
+
 # Model persistence
 joblib>=1.3
 

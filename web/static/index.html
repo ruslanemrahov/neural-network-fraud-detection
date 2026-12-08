@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Real-Time Fraud Detection AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">◆</div>
+        <div>
+          <h1>Real-Time Fraud Detection AI</h1>
+          <p>Live transactions scored by our trained neural network &mdash; nothing simulated</p>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="toggle" id="modelToggle"></div>
+        <button class="btn btn-ghost" id="injectBtn">⚠ Inject fraud</button>
+        <button class="btn btn-primary" id="playBtn">❚❚ Pause</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: live stream -->
+      <section class="card">
+        <div class="card-title">
+          <h2>Live transaction stream</h2>
+          <span class="live-dot" id="liveDot"><i></i> Live</span>
+        </div>
+        <div class="feed" id="feed">
+          <div class="empty" id="emptyMsg">Waiting for the first transaction&hellip;</div>
+        </div>
+      </section>
+
+      <!-- RIGHT: gauge + stats -->
+      <aside>
+        <section class="card">
+          <div class="card-title"><h2>Latest decision</h2></div>
+          <div class="gauge-wrap">
+            <div class="gauge">
+              <svg width="190" height="190" viewBox="0 0 190 190">
+                <circle class="track" cx="95" cy="95" r="80"></circle>
+                <circle class="bar" id="gaugeBar" cx="95" cy="95" r="80"
+                        stroke="#10b981" stroke-dasharray="502.6" stroke-dashoffset="502.6"></circle>
+              </svg>
+              <div class="center">
+                <div class="val" id="gaugeVal">—</div>
+                <div class="lbl">fraud risk</div>
+              </div>
+            </div>
+            <div class="gauge-verdict idle" id="gaugeVerdict">Awaiting data</div>
+          </div>
+
+          <div class="stats">
+            <div class="stat accent"><div class="n" id="sProcessed">0</div><div class="k">Processed</div></div>
+            <div class="stat fraud"><div class="n" id="sFlagged">0</div><div class="k">Flagged as fraud</div></div>
+            <div class="stat safe"><div class="n" id="sCaught">0</div><div class="k">Confirmed catches</div></div>
+            <div class="stat"><div class="n" id="sLatency">0<span style="font-size:.9rem">ms</span></div><div class="k">Avg inference</div></div>
+          </div>
+
+          <div class="modelinfo" id="modelInfo">Loading model&hellip;</div>
+        </section>
+
+        <div class="foot" id="foot"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
